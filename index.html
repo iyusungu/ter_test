@@ -10,7 +10,7 @@
         script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; 
         style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; 
         connect-src 'self' https://generativelanguage.googleapis.com;
-        img-src 'self' data:;
+        img-src 'self' data: https:;
     ">
 
     <script src="https://cdn.tailwindcss.com"></script>
@@ -96,7 +96,7 @@
         }
         .preview-pane a:hover { color: #60a5fa; }
 
-        /* 清單修正 */
+        /* 清單修正 - 強制顯示標號 */
         .preview-pane ul { list-style-type: disc !important; padding-left: 2em; margin-bottom: 1.2em; }
         .preview-pane ol { list-style-type: decimal !important; padding-left: 2em; margin-bottom: 1.2em; }
         .preview-pane ul ul { list-style-type: circle !important; }
@@ -120,7 +120,7 @@
         .preview-pane code { font-family: 'Consolas', 'Monaco', monospace; background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
         .preview-pane pre code { background: transparent; padding: 0; font-size: 1em; }
 
-        /* Table */
+        /* Table - 顯示框線 */
         .preview-pane table { border-collapse: collapse; width: 100%; margin-bottom: 1.5em; border: 1px solid #4b5563; }
         .preview-pane th, .preview-pane td { border: 1px solid #4b5563; padding: 12px; text-align: left; }
         .preview-pane th { background-color: rgba(255, 255, 255, 0.05); font-weight: bold; color: #fff; }
@@ -375,7 +375,7 @@
         let isVimMode = false;
         let aiFunctionType = 'modify';
 
-        // --- XSS 防護：HTML Escape 函式 (用於讀書計畫表格) ---
+        // --- XSS 防護：HTML Escape 函式 ---
         function escapeHtml(unsafe) {
             if (!unsafe) return "";
             return unsafe
@@ -417,7 +417,7 @@
             }
         };
 
-        // marked 設定：關閉 headerIds 以減少 DOM Clobbering 風險
+        // marked 設定：關閉 headerIds 防止 DOM Clobbering，開啟 gfm 和 breaks
         marked.use({ 
             gfm: true, 
             breaks: true, 
