@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教檢戰略中心 2026</title>
+    
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self'; 
+        script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; 
+        style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; 
+        connect-src 'self' https://generativelanguage.googleapis.com;
+        img-src 'self' data:;
+    ">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs2015.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <style>
+        /* --- 全域與 Tailwind 整合 --- */
+        body { background-color: #000000; color: #e5e7eb; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+        .ios-card { background-color: #1c1c1e; border: 1px solid #2c2c2e; }
+        .sidebar { transition: width 0.3s ease; }
+        
+        /* --- 讀書計畫樣式 --- */
+        .stage-foundation { background-color: rgba(74, 222, 128, 0.08) !important; }
+        .stage-consolidation { background-color: rgba(250, 204, 21, 0.08) !important; }
+        .stage-sprint { background-color: rgba(248, 113, 113, 0.08) !important; }
+        .plan-input { background: transparent; border-bottom: 1px solid transparent; width: 100%; color: #e5e7eb; font-size: 0.85rem; outline: none; transition: all 0.2s; padding: 2px 4px; }
+        .plan-input:focus { background: rgba(255,255,255,0.1); border-bottom-color: #60a5fa; border-radius: 4px; }
+        
+        /* --- 捲軸樣式 --- */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background-color: #3a3a3c; border-radius: 10px; }
+        
+        /* --- Markdown 編輯器專用樣式 --- */
+        :root {
+            --bg-dark: #1c1c1e;
+            --bg-darker: #000000;
+            --bg-light: #2c2c2e;
+            --text-main: #d4d4d4;
+            --accent: #3b82f6; 
+            --accent-hover: #2563eb;
+            --border: #3e3e42;
+            --vim-bg: #007acc;
+        }
+
+        #editor-wrapper { display: flex; flex-direction: column; height: 100%; position: relative; }
+        
+        /* Editor Toolbar */
+        .editor-toolbar { height: 50px; background: var(--bg-dark); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 15px; }
+        .toolbar-group { display: flex; gap: 8px; align-items: center; }
+        .editor-btn { background-color: var(--bg-light); color: var(--text-main); border: 1px solid var(--border); padding: 4px 12px; cursor: pointer; border-radius: 16px; font-size: 12px; transition: 0.2s; }
+        .editor-btn:hover { background-color: #3a3a3c; }
+        .editor-btn.primary { background-color: var(--accent); border-color: var(--accent); color: white; }
+        .editor-btn.active { background-color: var(--accent); color: white; border-color: var(--accent); }
+
+        /* Main Split Area */
+        .editor-main-container { flex: 1; display: flex; overflow: hidden; position: relative; }
+        
+        /* Input Area */
+        .editor-pane { width: 50%; display: flex; border-right: 1px solid var(--border); background: #121212; position: relative; }
+        .line-numbers { width: 40px; background: #121212; color: #666; text-align: right; padding: 10px 5px; font-family: monospace; border-right: 1px solid var(--border); overflow: hidden; font-size: 14px; line-height: 1.5; }
+        #markdown-input { flex: 1; background: #121212; color: #e5e7eb; border: none; resize: none; padding: 10px; font-family: 'Consolas', monospace; outline: none; overflow-y: scroll; font-size: 14px; line-height: 1.5; }
+
+        /* --- Preview Area --- */
+        .preview-pane { 
+            width: 50%; 
+            padding: 40px; 
+            overflow-y: auto; 
+            background: var(--bg-dark); 
+            color: #e0e0e0; 
+            font-size: 16px; 
+            line-height: 2.0; 
+        }
+
+        /* 階層標題 */
+        .preview-pane h1 { font-size: 2.5em; border-bottom: 1px solid #444; padding-bottom: 0.3em; margin-top: 1.5em; margin-bottom: 0.8em; color: #fff; font-weight: 700; }
+        .preview-pane h2 { font-size: 2.0em; border-bottom: 1px solid #333; padding-bottom: 0.3em; margin-top: 1.4em; margin-bottom: 0.8em; color: #f3f4f6; font-weight: 600; }
+        .preview-pane h3 { font-size: 1.6em; margin-top: 1.3em; margin-bottom: 0.6em; color: #e5e7eb; font-weight: 600; }
+        .preview-pane h4 { font-size: 1.3em; margin-top: 1.2em; margin-bottom: 0.5em; color: #d1d5db; font-weight: 600; }
+        
+        /* 連結 */
+        .preview-pane a { 
+            color: #93c5fd; 
+            text-decoration: underline; 
+            text-underline-offset: 4px;
+            transition: color 0.2s;
+        }
+        .preview-pane a:hover { color: #60a5fa; }
+
+        /* 清單修正 */
+        .preview-pane ul { list-style-type: disc !important; padding-left: 2em; margin-bottom: 1.2em; }
+        .preview-pane ol { list-style-type: decimal !important; padding-left: 2em; margin-bottom: 1.2em; }
+        .preview-pane ul ul { list-style-type: circle !important; }
+        .preview-pane ol ol { list-style-type: lower-alpha !important; }
+        
+        .preview-pane li { margin-bottom: 0.5em; }
+        .preview-pane p { margin-bottom: 1.5em; }
+
+        /* 引用 */
+        .preview-pane blockquote { 
+            border-left: 4px solid var(--accent); 
+            margin: 1.5em 0; 
+            padding: 0.8em 1.2em; 
+            background: rgba(255,255,255,0.03); 
+            color: #9ca3af; 
+            border-radius: 0 4px 4px 0;
+        }
+
+        /* Code Block */
+        .preview-pane pre { background: #0d0d0d; padding: 20px; border-radius: 8px; overflow-x: auto; margin-bottom: 1.5em; border: 1px solid #333; }
+        .preview-pane code { font-family: 'Consolas', 'Monaco', monospace; background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+        .preview-pane pre code { background: transparent; padding: 0; font-size: 1em; }
+
+        /* Table */
+        .preview-pane table { border-collapse: collapse; width: 100%; margin-bottom: 1.5em; border: 1px solid #4b5563; }
+        .preview-pane th, .preview-pane td { border: 1px solid #4b5563; padding: 12px; text-align: left; }
+        .preview-pane th { background-color: rgba(255, 255, 255, 0.05); font-weight: bold; color: #fff; }
+        .preview-pane tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.01); }
+
+        /* Admonition (:::warning) */
+        .admonition { margin: 1.5em 0; padding: 16px; border-left: 6px solid #666; background-color: rgba(255, 255, 255, 0.05); border-radius: 4px; }
+        .admonition.warning { border-color: #f59e0b; background-color: rgba(245, 158, 11, 0.1); color: #fffbeb; }
+        .admonition-title { font-weight: bold; display: block; margin-bottom: 8px; font-size: 1.1em; color: #fbbf24; }
+
+        /* View Modes */
+        .mode-edit .editor-pane { width: 100%; border-right: none; } .mode-edit .preview-pane { display: none; }
+        .mode-preview .editor-pane { display: none; } .mode-preview .preview-pane { width: 100%; }
+
+        /* Vim Bar */
+        #vim-bar { position: absolute; bottom: 0; left: 0; width: 100%; height: 40px; background-color: var(--vim-bg); color: white; display: none; align-items: center; padding: 0 10px; gap: 10px; z-index: 50; font-size: 13px; }
+        #vim-bar.active { display: flex; }
+        .vim-input-cmd { flex: 1; border: none; font-size: 14px; font-family: monospace; padding: 4px 8px; background: rgba(0,0,0,0.2); color: white; border-radius: 4px; outline: none; }
+
+        /* Status Bar */
+        #editor-status-bar { height: 25px; background: #2c2c2e; color: #888; display: flex; align-items: center; justify-content: flex-end; padding: 0 15px; font-size: 11px; gap: 15px; border-top: 1px solid #333; }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .modal-content { background: #1c1c1e; width: 600px; border: 1px solid #333; border-radius: 16px; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); }
+        .modal-header { padding: 15px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: white; }
+        .modal-body { padding: 20px; color: #d1d5db; }
+        .ai-tab { padding: 8px 16px; cursor: pointer; border-bottom: 2px solid transparent; color: #888; }
+        .ai-tab.active { border-color: #3b82f6; color: white; }
+        
+        .loading-spinner { border: 4px solid rgba(255, 255, 255, 0.1); width: 36px; height: 36px; border-radius: 50%; border-left-color: #60a5fa; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="h-screen flex flex-row">
+
+    <aside id="sidebar" class="sidebar w-64 bg-[#1c1c1e] border-r border-[#2c2c2e] flex flex-col z-20 transition-all duration-300">
+        <div class="p-6 flex justify-between items-center">
+            <span id="sidebarTitle" class="font-bold text-gray-200">功能選單</span>
+            <button id="toggleSidebar" class="p-1 hover:bg-[#2c2c2e] rounded-lg">
+                <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+        </div>
+        
+        <nav class="flex-none px-4 space-y-2">
+            <button id="nav-grader" onclick="switchView('grader')" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition group text-blue-400 bg-blue-500/10">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                <span class="menu-text">手寫答案批改</span>
+            </button>
+            <button id="nav-planner" onclick="switchView('planner')" class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl transition group text-gray-400 hover:bg-[#2c2c2e]">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                <span class="menu-text">2026 讀書計劃</span>
+            </button>
+        </nav>
+
+        <div class="border-t border-[#2c2c2e] my-2"></div>
+
+        <div class="flex-1 overflow-y-auto px-4 pb-4">
+            <div class="flex items-center justify-between px-2 mb-2">
+                <span class="menu-text text-xs font-bold text-gray-500 uppercase tracking-wider">教檢筆記區</span>
+                <button onclick="createNewNote()" class="menu-text text-xs bg-blue-600 text-white px-2 py-1 rounded hover:bg-blue-500 transition">+ 新增</button>
+            </div>
+            <ul id="sidebar-note-list" class="space-y-1 menu-text"></ul>
+        </div>
+
+        <div class="p-4 border-t border-[#2c2c2e] flex-none">
+            <button id="setApiKeyBtn" class="w-full py-2 text-xs text-gray-500 hover:text-gray-300 transition">設定 API Key</button>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col min-w-0">
+        <header class="h-16 bg-[#1c1c1e]/50 backdrop-blur-md border-b border-[#2c2c2e] px-6 flex items-center justify-between shrink-0">
+            <h2 id="viewTitle" class="text-lg font-semibold text-gray-200">手寫答案批改助手</h2>
+            <div class="flex items-center space-x-4">
+                <div class="text-sm text-gray-400 hidden md:block">距離 2026/06/14 教檢還有：<span id="countdown" class="text-red-400 font-mono text-lg">--</span> 天</div>
+                <select id="modelSelect" class="bg-[#2c2c2e] text-xs text-gray-300 rounded-full py-1.5 px-4 outline-none border border-transparent focus:border-blue-500"></select>
+            </div>
+        </header>
+
+        <div id="graderView" class="flex-1 flex overflow-hidden">
+            <section class="w-1/2 p-6 flex flex-col space-y-4 overflow-y-auto border-r border-[#2c2c2e]">
+                <div>
+                    <label class="block mb-2 text-sm font-semibold text-gray-400 ml-1">選擇考科</label>
+                    <select id="subject" class="w-full p-4 ios-card text-gray-200 rounded-2xl outline-none">
+                        <option value="教育理念與實務">教育理念與實務</option>
+                        <option value="學習者發展與適性輔導">學習者發展與適性輔導</option>
+                        <option value="課程教學與評量">課程教學與評量</option>
+                        <option value="國語文能力測驗">國語文能力測驗</option>
+                        <option value="數學能力測驗">數學能力測驗</option>
+                    </select>
+                </div>
+                <div class="h-1/4 flex flex-col">
+                    <label class="block mb-2 text-sm font-semibold text-gray-400 ml-1">題目內容</label>
+                    <textarea id="questionContent" class="flex-1 w-full p-4 ios-card text-gray-200 rounded-2xl outline-none resize-none" placeholder="在此貼上情境題內容..."></textarea>
+                </div>
+                <div class="h-1/5 flex flex-col">
+                    <label class="block mb-2 text-sm font-semibold text-gray-400 ml-1">特殊修改要求</label>
+                    <textarea id="customPrompt" class="flex-1 w-full p-4 ios-card text-gray-200 rounded-2xl outline-none resize-none" placeholder="例如：強調法規依據..."></textarea>
+                </div>
+                <div class="flex-1 flex flex-col">
+                    <label class="block mb-2 text-sm font-semibold text-gray-400 ml-1">手寫答案輸入區</label>
+                    <textarea id="userAnswer" class="flex-1 w-full p-5 ios-card text-gray-200 rounded-2xl outline-none resize-none" placeholder="在此輸入您的回答..."></textarea>
+                </div>
+                <button id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-full transition transform active:scale-98 text-lg shadow-2xl">開始素養導向批改</button>
+            </section>
+            <section class="w-1/2 p-6 flex flex-col space-y-6 overflow-y-auto bg-black">
+                <div class="flex-1 flex flex-col min-h-0">
+                    <label class="block mb-2 text-sm font-semibold text-red-400 ml-1">AI 批改建議區 (閱卷委員)</label>
+                    <div id="feedbackOutput" class="flex-1 ios-card p-6 rounded-2xl text-gray-300 overflow-y-auto leading-relaxed text-sm">等待分析中...</div>
+                </div>
+                <div class="flex-1 flex flex-col min-h-0">
+                    <label class="block mb-2 text-sm font-semibold text-green-400 ml-1">AI 建議回答區 (專業考生範文)</label>
+                    <div id="sampleOutput" class="flex-1 ios-card p-6 rounded-2xl text-gray-300 overflow-y-auto leading-relaxed text-sm">等待範文生成...</div>
+                </div>
+            </section>
+        </div>
+
+        <div id="plannerView" class="hidden flex-1 overflow-y-auto p-6 bg-black">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex justify-between items-end mb-6">
+                    <div>
+                        <h3 class="text-2xl font-bold text-white">2026 教檢備考進度表</h3>
+                        <p class="text-gray-400 text-sm mt-1">規劃核心：教育理念、學習者、課程、國文、數學</p>
+                    </div>
+                    <button onclick="savePlan()" class="bg-[#2c2c2e] text-gray-300 px-5 py-2.5 rounded-full text-sm hover:bg-[#3a3a3c] transition">儲存所有進度</button>
+                </div>
+                <div class="ios-card rounded-3xl overflow-hidden border border-[#2c2c2e]">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#2c2c2e]/50 text-gray-400 text-xs uppercase tracking-wider">
+                                <th class="px-6 py-4 border-b border-[#2c2c2e] w-32">週次 / 階段</th>
+                                <th class="px-6 py-4 border-b border-[#2c2c2e]">五大考科複習進度</th>
+                                <th class="px-6 py-4 border-b border-[#2c2c2e] w-64">考古題 / 模擬考</th>
+                            </tr>
+                        </thead>
+                        <tbody id="plannerTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="editorView" class="hidden flex-1 h-full bg-[#000000]">
+            <div id="editor-wrapper">
+                <div class="editor-toolbar">
+                    <div class="toolbar-group">
+                        <span id="note-title-display" class="font-bold text-white ml-2">未命名筆記</span>
+                        <span id="note-save-status" class="text-xs text-gray-500 ml-2">已儲存</span>
+                    </div>
+                    
+                    <div class="toolbar-group bg-[#2c2c2e] rounded-full p-1 border border-[#3e3e42]">
+                        <button onclick="setEditorLayout('edit')" id="btn-edit" class="editor-btn">編輯</button>
+                        <button onclick="setEditorLayout('split')" id="btn-split" class="editor-btn active">分割</button>
+                        <button onclick="setEditorLayout('preview')" id="btn-preview" class="editor-btn">預覽</button>
+                    </div>
+                    
+                    <div class="toolbar-group">
+                        <button class="editor-btn primary" onclick="openEditorAI()">AI 助手</button>
+                        <button onclick="toggleVimMode()" id="btn-vim" class="editor-btn">Vim</button>
+                        <button onclick="exportNote()" class="editor-btn">匯出</button>
+                        <button onclick="deleteCurrentNote()" class="editor-btn text-red-400 hover:text-red-300 border-red-900">刪除</button>
+                    </div>
+                </div>
+
+                <div class="editor-main-container mode-split" id="editor-container">
+                    <div class="editor-pane">
+                        <div class="line-numbers" id="line-numbers">1</div>
+                        <textarea id="markdown-input" spellcheck="false" placeholder="# 開始寫作..."></textarea>
+                        
+                        <div id="vim-bar">
+                            <span class="font-mono font-bold pr-2 border-r border-white/30">NORMAL</span>
+                            <span class="opacity-70 px-2">:</span>
+                            <input type="text" id="vim-cmd-input" class="vim-input-cmd" placeholder="在此輸入指令或使用 AI 生成..." autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="preview-pane" id="preview-output"></div>
+                </div>
+
+                <div id="editor-status-bar">
+                    <span id="status-model">Model: Auto</span>
+                    <span>|</span>
+                    <span id="status-req">Req: 0</span>
+                    <span>|</span>
+                    <span id="status-tok">Tok: 0</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="loadingOverlay" class="fixed inset-0 bg-black/90 hidden flex items-center justify-center z-50 backdrop-blur-md">
+        <div class="ios-card p-10 rounded-[40px] flex flex-col items-center space-y-6 border-gray-800">
+            <div class="loading-spinner"></div>
+            <p class="font-medium text-gray-200 text-lg tracking-widest">正在分析論證與情境...</p>
+        </div>
+    </div>
+
+    <div id="ai-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span id="ai-modal-title">編輯器 AI 助手</span>
+                <button onclick="closeModal('ai-modal')" class="text-gray-400 hover:text-white">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="ai-view-vim" style="display:none;">
+                    <div class="bg-blue-600/20 text-blue-200 p-3 rounded-lg mb-4 text-sm border border-blue-500/30">
+                        <strong>Vim 模式已啟用</strong><br>
+                        請輸入您想對文件進行的批次修改，AI 將自動生成 Regex 指令。
+                    </div>
+                    <textarea id="vim-prompt" placeholder="例如：把所有的 'apple' 換成 'banana'，忽略大小寫..." 
+                        class="w-full h-24 bg-[#121212] border border-[#3e3e42] rounded-lg p-3 text-white outline-none mb-3"></textarea>
+                    <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition" onclick="callEditorGemini('vim-regex')">生成指令</button>
+                </div>
+
+                <div id="ai-view-normal">
+                    <div class="flex border-b border-[#3e3e42] mb-4">
+                        <div class="ai-tab active" id="tab-modify" onclick="switchAiTab('modify')">修改代碼</div>
+                        <div class="ai-tab" id="tab-generate" onclick="switchAiTab('generate')">生成內容</div>
+                    </div>
+
+                    <div id="panel-modify">
+                        <textarea id="modify-instruction" placeholder="請輸入修改指示，例如：幫我加上註解、修正錯字、翻譯成英文..." 
+                            class="w-full h-24 bg-[#121212] border border-[#3e3e42] rounded-lg p-3 text-white outline-none mb-3"></textarea>
+                        <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition" onclick="callEditorGemini('modify')">開始修改</button>
+                    </div>
+
+                    <div id="panel-generate" style="display:none;">
+                        <textarea id="ai-prompt" placeholder="請描述需求，例如：寫一份關於皮亞傑認知發展論的筆記..." 
+                            class="w-full h-24 bg-[#121212] border border-[#3e3e42] rounded-lg p-3 text-white outline-none mb-3"></textarea>
+                        <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition" onclick="callEditorGemini('generate')">生成並插入</button>
+                    </div>
+                </div>
+
+                <div id="editor-ai-loader" class="hidden mt-4 text-center text-blue-400">AI 正在思考中...</div>
+                <div id="ai-result-display" class="hidden mt-4 bg-[#121212] p-3 rounded-lg text-xs text-gray-300 overflow-auto max-h-32 whitespace-pre-wrap border border-[#3e3e42]"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const allowedModels = ["gemini-3-flash-preview", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+        const EXAM_DATE = new Date('2026-06-14');
+        const SUBJECTS = [
+            { id: 'edu', name: '教育理念與實務', label: '教育理念' },
+            { id: 'learner', name: '學習者發展與適性輔導', label: '學習者' },
+            { id: 'curriculum', name: '課程教學與評量', label: '課程教學' },
+            { id: 'chinese', name: '國語文能力測驗', label: '國文' },
+            { id: 'math', name: '數學能力測驗', label: '數學' }
+        ];
+
+        let apiKey = localStorage.getItem('gemini_api_key') || '';
+        let projects = JSON.parse(localStorage.getItem('md_projects_v3')) || [];
+        let currentNoteId = null;
+        let isVimMode = false;
+        let aiFunctionType = 'modify';
+
+        // --- XSS 防護：HTML Escape 函式 (用於讀書計畫表格) ---
+        function escapeHtml(unsafe) {
+            if (!unsafe) return "";
+            return unsafe
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // --- Marked.js Extension (HackMD-like Admonition) ---
+        const admonitionExtension = {
+            name: 'admonition',
+            level: 'block',
+            start(src) { return src.match(/^:::/) ? 0 : -1; }, 
+            tokenizer(src, tokens) {
+                const rule = /^:::(warning|info|success|danger|spoiler)(?: +(.*))?\n([\s\S]*?)\n:::/;
+                const match = rule.exec(src);
+                if (match) {
+                    const type = match[1];
+                    const title = match[2] || ""; 
+                    const text = match[3];
+                    return {
+                        type: 'admonition',
+                        raw: match[0],
+                        adType: type,
+                        title: title,
+                        text: text,
+                        tokens: this.lexer.blockTokens(text, [])
+                    };
+                }
+            },
+            renderer(token) {
+                const titleHtml = token.title ? `<div class="admonition-title">${token.title}</div>` : '';
+                return `<div class="admonition ${token.adType}">
+                    ${titleHtml}
+                    ${this.parser.parse(token.tokens)}
+                </div>`;
+            }
+        };
+
+        // marked 設定：關閉 headerIds 以減少 DOM Clobbering 風險
+        marked.use({ 
+            gfm: true, 
+            breaks: true, 
+            headerIds: false, 
+            mangle: false,
+            extensions: [admonitionExtension] 
+        });
+        
+        const modelSelect = document.getElementById('modelSelect');
+        allowedModels.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m; opt.textContent = m;
+            modelSelect.appendChild(opt);
+        });
+
+        document.getElementById('setApiKeyBtn').onclick = () => {
+            const input = prompt("請輸入 Gemini API Key:", apiKey);
+            if (input) { apiKey = input.trim(); localStorage.setItem('gemini_api_key', apiKey); }
+        };
+
+        document.getElementById('toggleSidebar').onclick = () => {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('w-64');
+            sidebar.classList.toggle('w-20');
+            document.querySelectorAll('.menu-text, #sidebarTitle').forEach(el => el.classList.toggle('hidden'));
+        };
+
+        function switchView(view) {
+            document.getElementById('graderView').classList.add('hidden');
+            document.getElementById('plannerView').classList.add('hidden');
+            document.getElementById('editorView').classList.add('hidden');
+            
+            const buttons = ['nav-grader', 'nav-planner'];
+            buttons.forEach(id => {
+                const btn = document.getElementById(id);
+                if(btn) {
+                    btn.classList.remove('text-blue-400', 'bg-blue-500/10');
+                    btn.classList.add('text-gray-400', 'hover:bg-[#2c2c2e]');
+                }
+            });
+
+            document.querySelectorAll('#sidebar-note-list li').forEach(li => li.classList.remove('bg-blue-500/20', 'text-blue-300'));
+
+            if (view === 'grader') {
+                document.getElementById('graderView').classList.remove('hidden');
+                document.getElementById('viewTitle').innerText = '手寫答案批改助手';
+                document.getElementById('nav-grader').classList.add('text-blue-400', 'bg-blue-500/10');
+                document.getElementById('nav-grader').classList.remove('text-gray-400', 'hover:bg-[#2c2c2e]');
+            } else if (view === 'planner') {
+                document.getElementById('plannerView').classList.remove('hidden');
+                document.getElementById('viewTitle').innerText = '2026 讀書計劃規劃';
+                document.getElementById('nav-planner').classList.add('text-blue-400', 'bg-blue-500/10');
+                document.getElementById('nav-planner').classList.remove('text-gray-400', 'hover:bg-[#2c2c2e]');
+            } else if (view === 'editor') {
+                document.getElementById('editorView').classList.remove('hidden');
+                document.getElementById('viewTitle').innerText = '教檢筆記編輯器';
+            }
+        }
+
+        const diff = EXAM_DATE - new Date();
+        const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+        document.getElementById('countdown').innerText = days;
+
+        function renderNoteList() {
+            const list = document.getElementById('sidebar-note-list');
+            list.innerHTML = '';
+            if (projects.length === 0) {
+                list.innerHTML = '<li class="px-2 py-1 text-xs text-gray-600 italic">尚無筆記</li>';
+                return;
+            }
+            projects.forEach(p => {
+                const li = document.createElement('li');
+                li.className = `px-2 py-2 rounded-lg cursor-pointer hover:bg-[#2c2c2e] hover:text-gray-200 text-sm text-gray-400 transition truncate ${currentNoteId === p.id ? 'bg-blue-500/20 text-blue-300' : ''}`;
+                li.textContent = p.title || '未命名筆記';
+                li.onclick = () => openNote(p.id);
+                list.appendChild(li);
+            });
+        }
+
+        function createNewNote() {
+            const id = Date.now().toString();
+            const newNote = {
+                id: id,
+                title: '新筆記 ' + new Date().toLocaleDateString(),
+                content: '# 新筆記\n\n:::warning\n記得填寫重點筆記！\n:::\n\n開始撰寫內容...',
+                lastModified: new Date().toLocaleString()
+            };
+            projects.unshift(newNote);
+            saveProjects();
+            openNote(id);
+        }
+
+        function openNote(id) {
+            currentNoteId = id;
+            const note = projects.find(p => p.id === id);
+            if (!note) return;
+            switchView('editor');
+            const editor = document.getElementById('markdown-input');
+            editor.value = note.content;
+            document.getElementById('note-title-display').innerText = note.title;
+            updateEditorPreview();
+            updateLineNumbers();
+            renderNoteList(); 
+        }
+
+        function saveCurrentNote() {
+            if (!currentNoteId) return;
+            const content = document.getElementById('markdown-input').value;
+            const titleLine = content.split('\n')[0].replace(/^#+\s*/, '').trim();
+            const title = titleLine || '未命名筆記';
+
+            const noteIndex = projects.findIndex(p => p.id === currentNoteId);
+            if (noteIndex !== -1) {
+                projects[noteIndex].content = content;
+                projects[noteIndex].title = title;
+                projects[noteIndex].lastModified = new Date().toLocaleString();
+                document.getElementById('note-title-display').innerText = title;
+                document.getElementById('note-save-status').innerText = '已儲存';
+                setTimeout(() => document.getElementById('note-save-status').innerText = '', 2000);
+                saveProjects();
+                renderNoteList();
+            }
+        }
+
+        function deleteCurrentNote() {
+            if(!currentNoteId) return;
+            if(confirm('確定要刪除此筆記嗎？')) {
+                projects = projects.filter(p => p.id !== currentNoteId);
+                saveProjects();
+                currentNoteId = null;
+                renderNoteList();
+                switchView('grader');
+            }
+        }
+
+        function exportNote() {
+            const content = document.getElementById('markdown-input').value;
+            const title = document.getElementById('note-title-display').innerText;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([content], {type: 'text/plain'}));
+            a.download = `${title}.md`;
+            a.click();
+        }
+
+        function saveProjects() {
+            localStorage.setItem('md_projects_v3', JSON.stringify(projects));
+        }
+
+        const editorInput = document.getElementById('markdown-input');
+        editorInput.addEventListener('input', () => {
+            updateEditorPreview();
+            updateLineNumbers();
+            saveCurrentNote(); 
+        });
+        editorInput.addEventListener('scroll', () => {
+            document.getElementById('line-numbers').scrollTop = editorInput.scrollTop;
+        });
+
+        function updateEditorPreview() {
+            const raw = document.getElementById('markdown-input').value;
+            const prev = document.getElementById('preview-output');
+            // 資安關鍵：使用 DOMPurify 清洗 XSS
+            prev.innerHTML = DOMPurify.sanitize(marked.parse(raw));
+            prev.querySelectorAll('pre code').forEach(block => hljs.highlightElement(block));
+        }
+
+        function updateLineNumbers() {
+            const lines = document.getElementById('markdown-input').value.split('\n').length;
+            document.getElementById('line-numbers').innerHTML = Array(lines).fill(0).map((_,i)=>`<div>${i+1}</div>`).join('');
+        }
+
+        function setEditorLayout(mode) {
+            document.getElementById('editor-container').className = `editor-main-container mode-${mode}`;
+            ['btn-edit', 'btn-split', 'btn-preview'].forEach(id => document.getElementById(id).classList.remove('active'));
+            document.getElementById(`btn-${mode}`).classList.add('active');
+        }
+
+        function toggleVimMode() {
+            isVimMode = !isVimMode;
+            const bar = document.getElementById('vim-bar');
+            const btn = document.getElementById('btn-vim');
+            if (isVimMode) {
+                bar.classList.add('active');
+                btn.classList.add('active');
+                document.getElementById('vim-cmd-input').focus();
+            } else {
+                bar.classList.remove('active');
+                btn.classList.remove('active');
+            }
+        }
+        
+        document.getElementById('vim-cmd-input').addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') {
+                const cmd = e.target.value.trim();
+                const match = cmd.match(/^s\/(.*?)\/(.*?)\/([gimsuy]*)$/);
+                if (match) {
+                    try {
+                        const regex = new RegExp(match[1], match[3]);
+                        editorInput.value = editorInput.value.replace(regex, match[2]);
+                        saveCurrentNote();
+                        updateEditorPreview();
+                        e.target.style.backgroundColor = 'rgba(0,255,0,0.2)';
+                        setTimeout(()=>e.target.style.backgroundColor='rgba(0,0,0,0.2)', 500);
+                    } catch(err) { alert('Regex Error'); }
+                }
+            }
+        });
+
+        renderNoteList();
+
+        function openEditorAI() {
+            const vimView = document.getElementById('ai-view-vim');
+            const normalView = document.getElementById('ai-view-normal');
+            const title = document.getElementById('ai-modal-title');
+            
+            if (isVimMode) {
+                vimView.style.display = 'block';
+                normalView.style.display = 'none';
+                title.innerText = "AI 助手 (Vim 模式)";
+            } else {
+                vimView.style.display = 'none';
+                normalView.style.display = 'block';
+                title.innerText = "編輯器 AI 助手";
+            }
+            document.getElementById('ai-result-display').innerText = '';
+            document.getElementById('ai-modal').style.display = 'flex';
+        }
+        
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        
+        function switchAiTab(type) {
+            aiFunctionType = type;
+            document.getElementById('tab-modify').className = `ai-tab ${type==='modify'?'active':''}`;
+            document.getElementById('tab-generate').className = `ai-tab ${type==='generate'?'active':''}`;
+            document.getElementById('panel-modify').style.display = type==='modify' ? 'block' : 'none';
+            document.getElementById('panel-generate').style.display = type==='generate' ? 'block' : 'none';
+        }
+
+        async function callEditorGemini(action) {
+            if(!apiKey) return alert("請先在左下角設定 API Key");
+            const loader = document.getElementById('editor-ai-loader');
+            const resultDiv = document.getElementById('ai-result-display');
+            loader.style.display = 'block';
+            resultDiv.style.display = 'none';
+
+            let prompt = "";
+            
+            if(action === 'vim-regex') {
+                const userInstruction = document.getElementById('vim-prompt').value.trim();
+                const snippet = editorInput.value.slice(0, 500);
+                prompt = `I have a text editor. Current text sample:\n---\n${snippet}\n---\nUser instruction: "${userInstruction}"\nPlease generate a Javascript Regex substitution command in the format: s/pattern/replacement/flags\nRules:\n1. Only return the command string (e.g., s/foo/bar/g).\n2. Do not include markdown code blocks.\n3. Use 'g' flag for global replacement unless specified otherwise.`;
+            } else if(action === 'modify') {
+                const content = editorInput.value;
+                const instruction = document.getElementById('modify-instruction').value.trim();
+                let instructionText = instruction ? `Specific Instruction: ${instruction}` : "Instruction: Optimize and fix errors.";
+                prompt = `You are a coding assistant.\n${instructionText}\n\nOriginal Content:\n${content}\n\nOutput Rule:\n1. Provide the FULL updated content directly.\n2. NO markdown code blocks (no \`\`\`) unless the content itself contains them.\n3. NO conversational filler.`;
+            } else {
+                const userPrompt = document.getElementById('ai-prompt').value.trim();
+                prompt = `你是一個 Markdown 編輯器助手。請根據以下需求生成內容插入到編輯器中。\n規則：\n1. 預設請直接輸出 Markdown 語法，**不要**將整個回答用 \`\`\` 包起來。\n2. 只有在使用者要求生成特定程式碼（如 Python）時，才使用 \`\`\`。\n3. 直接給出內容，不要有任何開場白或結尾語。\n需求：${userPrompt}`;
+            }
+
+            try {
+                const model = document.getElementById('modelSelect').value;
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                });
+                const data = await resp.json();
+                loader.style.display = 'none';
+                
+                let text = data.candidates[0].content.parts[0].text;
+                
+                if(action === 'vim-regex') {
+                    text = text.replace(/```/g, '').trim();
+                    document.getElementById('vim-cmd-input').value = text;
+                    closeModal('ai-modal');
+                } else {
+                    if (action === 'generate') {
+                        const start = editorInput.selectionStart;
+                        editorInput.value = editorInput.value.substring(0, start) + "\n" + text + "\n" + editorInput.value.substring(editorInput.selectionEnd);
+                        resultDiv.innerText = "已插入內容。";
+                    } else {
+                        editorInput.value = text;
+                        resultDiv.innerText = "內容已更新。";
+                    }
+                    saveCurrentNote();
+                    updateEditorPreview();
+                    resultDiv.style.display = 'block';
+                }
+            } catch(e) {
+                loader.style.display = 'none';
+                alert("AI Error: " + e.message);
+            }
+        }
+
+        // --- 資安修正：在 generatePlanner 中使用 escapeHtml 防止 XSS ---
+        function generatePlanner() {
+            const tableBody = document.getElementById('plannerTableBody');
+            const startDate = new Date('2026-01-12'); 
+            const totalDays = EXAM_DATE - startDate;
+            const totalWeeks = Math.ceil(totalDays / (1000 * 60 * 60 * 24 * 7));
+            const stage1Boundary = Math.floor(totalWeeks * 0.4); 
+            const stage2Boundary = Math.floor(totalWeeks * 0.8);
+
+            for (let i = 0; i < totalWeeks; i++) {
+                const weekStart = new Date(startDate);
+                weekStart.setDate(startDate.getDate() + (i * 7));
+                const weekEnd = new Date(weekStart);
+                weekEnd.setDate(weekStart.getDate() + 6);
+
+                let stageClass = '', stageText = '', stageColor = '';
+                if (i < stage1Boundary) { stageClass = 'stage-foundation'; stageText = '基礎建立'; stageColor = 'text-green-400'; }
+                else if (i < stage2Boundary) { stageClass = 'stage-consolidation'; stageText = '重點鞏固'; stageColor = 'text-yellow-400'; }
+                else { stageClass = 'stage-sprint'; stageText = '考前衝刺'; stageColor = 'text-red-400'; }
+
+                let subjectInputsHtml = '<div class="space-y-1.5 py-1">';
+                SUBJECTS.forEach(sub => {
+                    const fieldKey = `plan_w${i}_${sub.id}`;
+                    // 安全性修正：使用 escapeHtml
+                    const safeValue = escapeHtml(localStorage.getItem(fieldKey) || '');
+                    subjectInputsHtml += `<div class="flex items-center group"><span class="text-[11px] text-gray-500 w-16 flex-shrink-0 group-hover:text-gray-300 transition-colors cursor-help" title="${sub.name}">${sub.label}</span><input type="text" class="plan-input" placeholder="${sub.name.substring(0,2)}..." value="${safeValue}" onchange="localStorage.setItem('${fieldKey}', this.value)"></div>`;
+                });
+                subjectInputsHtml += '</div>';
+                
+                // 安全性修正：使用 escapeHtml
+                const safeTestValue = escapeHtml(localStorage.getItem(`plan_test_${i}`) || '');
+
+                const row = document.createElement('tr');
+                row.className = `${stageClass} hover:bg-white/5 transition border-b border-[#2c2c2e] last:border-0 align-top`;
+                row.innerHTML = `<td class="px-6 py-5"><div class="text-sm font-mono text-gray-300 font-bold">Week ${i+1}</div><div class="text-[10px] text-gray-500 mt-1">${weekStart.getMonth()+1}/${weekStart.getDate()} - ${weekEnd.getMonth()+1}/${weekEnd.getDate()}</div><div class="mt-2 text-xs font-bold ${stageColor} border border-current px-2 py-0.5 rounded-full inline-block scale-90 origin-left opacity-80">${stageText}</div></td><td class="px-6 py-2 align-middle">${subjectInputsHtml}</td><td class="px-6 py-5 align-middle"><textarea class="plan-input resize-none h-24 p-2 bg-black/20 rounded-lg" placeholder="考古題筆記..." onchange="localStorage.setItem('plan_test_${i}', this.value)">${safeTestValue}</textarea></td>`;
+                tableBody.appendChild(row);
+            }
+        }
+        generatePlanner();
+        function savePlan() { alert('讀書進度已同步！'); }
+
+        document.getElementById('submitBtn').onclick = async () => {
+            if (!apiKey) return alert("請先設定 API Key");
+            const answer = document.getElementById('userAnswer').value.trim();
+            if (answer.length < 5) return alert("內容太少");
+            
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+            const subject = document.getElementById('subject').value;
+            const question = document.getElementById('questionContent').value;
+            const customReq = document.getElementById('customPrompt').value;
+            
+            const FEW_SHOT_GRADING = `【評分風格參考示範】：\n範例 1：若考生回答皮德思規準僅寫不公平，應點評「缺乏專業術語連結，未對應到合價值性與合自願性」。`;
+            const FEW_SHOT_SAMPLE = `【滿分答案風格示範】：\n1. 破題列出核心理論。\n2. 條列式說明行動方案。\n3. 結語連結教育意義。`;
+
+            try {
+                const gradingPrompt = `你是一位嚴格的教檢閱卷委員。請參考以下評分規範風格：\n${FEW_SHOT_GRADING}\n現在請針對「使用者輸入」的內容進行批改：\n考科：【${subject}】\n題目內容："""${question}"""\n考生答案："""${answer}"""\n特殊要求：${customReq}\n請依「論證品質、思慮深度、專業知能、結構」給予評分與具體點評。使用 Markdown 格式。`;
+                
+                const samplePrompt = `你是一位教育檢定滿分考生。請參考以下優質回答的「結構風格」：\n${FEW_SHOT_SAMPLE}\n請針對題目："""${question}""" 撰寫示範答案。\n要求：\n1. 內容限縮 200 字內。\n2. 使用 Markdown。`;
+
+                const model = document.getElementById('modelSelect').value;
+                const call = async (txt) => {
+                    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+                        method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ contents: [{ parts: [{ text: txt }] }] })
+                    });
+                    const d = await r.json();
+                    return d.candidates[0].content.parts[0].text;
+                };
+
+                const [feedback, sample] = await Promise.all([call(gradingPrompt), call(samplePrompt)]);
+                document.getElementById('feedbackOutput').innerText = feedback;
+                document.getElementById('sampleOutput').innerText = sample;
+            } catch (e) { alert("API Error"); } 
+            finally { document.getElementById('loadingOverlay').classList.add('hidden'); }
+        };
+    </script>
+</body>
+</html>
